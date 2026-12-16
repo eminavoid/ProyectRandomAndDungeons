@@ -1,0 +1,20 @@
+---
+description: Cómo operar el Editor de este proyecto con Unity CLI
+alwaysApply: true
+---
+
+# Editor
+
+Unity CLI 1.3.0. `com.unity.pipeline` 1.1.0 ya está en el proyecto. Antes de tocar escenas, prefabs o assets, lee las skills `unity-cli` y `unity-pipeline`.
+
+- Con shell, usá `unity command` y pasá `--project-path` de este repo. No uses el MCP de Unity si podés correr el CLI. El servidor en `.cursor/mcp.json` queda para clientes sin shell.
+- No edites a mano `.unity`, `.prefab`, `.asset` ni `.meta`.
+- No actives el MCP deprecado de `com.unity.ai.assistant`.
+- Después de cambiar scripts, la consola tiene que quedar sin errores (`unity command console status`) antes de dar la tarea por hecha.
+- Buscá comandos con `unity commands --grep`. No filtres `unity --help` con grep.
+- `unity plugin install` solo si el usuario lo pide. El catálogo tiene `ai` (generadores) y `assetlibrary` (Asset Store); ninguno está instalado.
+
+```powershell
+unity status --project-path C:\git\ProyectRandomAndDungeons
+unity command console status --project-path C:\git\ProyectRandomAndDungeons
+```

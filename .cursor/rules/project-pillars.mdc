@@ -1,0 +1,23 @@
+---
+description: Pilares del dungeon crawler, pipeline activo y límites de contenido D&D
+alwaysApply: true
+---
+
+# ProyectRandomAndDungeons
+
+Dungeon crawler 3D con mazmorras procedurales y mecánicas de D&D 5.5. Unity `6000.7.0f1`.
+
+## Pipeline
+
+El pipeline activo es URP. HDRP está deprecado en Unity 7 y el paquete no está instalado. Graphics apunta a `Assets/Settings/PC_RPAsset.asset`. Quality: Mobile usa `Mobile_RPAsset`, PC usa `PC_RPAsset`. Shaders, volúmenes y luces nuevas son de URP. No agregues `com.unity.render-pipelines.high-definition`.
+
+## Juego
+
+- La mazmorra sale de una semilla. La misma semilla produce el mismo layout.
+- Clases, dados, CD y acciones viven en `ScriptableObject`, no en constantes repartidas por el código.
+- Terminología y matemáticas: SRD 5.2 (CC-BY-4.0). No copies texto del Player's Handbook, del Monster Manual ni de aventuras.
+- Namespace raíz `Dungeon`. Código y arte de juego en `Assets/_Project/`.
+
+## Modelos
+
+Criaturas y props blandos: skill `sculpta`. Muros, puertas, trampas y cofres quedan fuera de sculpta. No instales Rust, forma, sculta ni el plugin `ai` salvo pedido explícito.

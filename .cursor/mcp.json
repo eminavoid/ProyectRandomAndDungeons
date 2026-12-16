@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "unity": {
+      "command": "C:\\Users\\emili\\AppData\\Local\\Unity\\bin\\unity.exe",
+      "args": [
+        "mcp",
+        "--tool-groups",
+        "--project-path",
+        "C:\\git\\ProyectRandomAndDungeons"
+      ]
+    }
+  }
+}
