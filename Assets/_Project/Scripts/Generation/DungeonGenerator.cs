@@ -1,0 +1,186 @@
+using System.Collections.Generic;
+using Dungeon.Greybox;
+using Unity.AI.Navigation;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace Dungeon.Generation
+{
+    [DefaultExecutionOrder(-200)]
+    public sealed class DungeonGenerator : MonoBehaviour
+    {
+        [SerializeField] private int seed = 12345;
+        [SerializeField] private NavMeshSurface surface;
+        [SerializeField] private Transform walker;
+        [SerializeField] private Material smallFloor;
+        [SerializeField] private Material passageFloor;
+        [SerializeField] private Material hallFloor;
+        [SerializeField] private Material wallMaterial;
+
+        private NavMeshAgent agent;
+
+        private void Awake()
+        {
+            agent = walker.GetComponent<NavMeshAgent>();
+            if (agent != null)
+                agent.enabled = false;
+
+            Rebuild();
+        }
+
+        public void Rebuild()
+        {
+            var placements = new List<ModulePlacement>();
+            if (!WfcLayout.TryGenerate(seed, placements))
+            {
+                Debug.LogError("La semilla no produjo un plano que conecte la entrada con el salón.");
+                return;
+            }
+
+            ClearBlockout();
+            var occupied = OccupiedCells(placements);
+            Vector3 entrance = default;
+            var foundEntrance = false;
+            foreach (var placement in placements)
+                Spawn(placement, occupied, ref entrance, ref foundEntrance);
+
+            Physics.SyncTransforms();
+            surface.collectObjects = CollectObjects.Children;
+            surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
+            surface.BuildNavMesh();
+
+            if (foundEntrance)
+                walker.position = entrance;
+        }
+
+        private void Start()
+        {
+            if (agent == null)
+                return;
+
+            agent.enabled = true;
+            if (NavMesh.SamplePosition(walker.position + Vector3.up, out var onMesh, 3f, NavMesh.AllAreas))
+            {
+                walker.position = onMesh.position;
+                agent.Warp(onMesh.position);
+            }
+        }
+
+        private void ClearBlockout()
+        {
+            for (var i = surface.transform.childCount - 1; i >= 0; i--)
+                DestroyImmediate(surface.transform.GetChild(i).gameObject);
+        }
+
+        private static HashSet<int> OccupiedCells(List<ModulePlacement> placements)
+        {
+            var occupied = new HashSet<int>();
+            foreach (var placement in placements)
+            {
+                foreach (var cell in WfcLayout.Footprint(placement.Kind, placement.Rotation))
+                    occupied.Add((placement.AnchorZ + cell.y) * WfcLayout.Width + placement.AnchorX + cell.x);
+            }
+
+            return occupied;
+        }
+
+        private void Spawn(ModulePlacement placement, HashSet<int> occupied, ref Vector3 entrance, ref bool foundEntrance)
+        {
+            var cells = WfcLayout.Footprint(placement.Kind, placement.Rotation);
+            var minX = int.MaxValue;
+            var minZ = int.MaxValue;
+            var maxX = int.MinValue;
+            var maxZ = int.MinValue;
+            foreach (var cell in cells)
+            {
+                var x = placement.AnchorX + cell.x;
+                var z = placement.AnchorZ + cell.y;
+                minX = Mathf.Min(minX, x);
+                minZ = Mathf.Min(minZ, z);
+                maxX = Mathf.Max(maxX, x);
+                maxZ = Mathf.Max(maxZ, z);
+            }
+
+            var sizeX = (maxX - minX + 1) * WfcLayout.CellSize;
+            var sizeZ = (maxZ - minZ + 1) * WfcLayout.CellSize;
+            var center = new Vector3(
+                (minX * WfcLayout.CellSize) + (sizeX * 0.5f),
+                -0.1f,
+                (minZ * WfcLayout.CellSize) + (sizeZ * 0.5f));
+            var floor = Box(
+                placement.Kind + "_" + placement.AnchorX + "_" + placement.AnchorZ,
+                center,
+                new Vector3(sizeX + 0.2f, 0.2f, sizeZ + 0.2f),
+                FloorMaterial(placement.Kind),
+                true);
+            floor.AddComponent<SpawnedModule>().Assign(placement.Kind, WfcLayout.Clearance(placement.Kind));
+
+            if (placement.Kind == ModuleKind.SmallRoom
+                && placement.AnchorX == WfcLayout.EntranceX
+                && placement.AnchorZ == WfcLayout.EntranceZ)
+            {
+                entrance = new Vector3(center.x, 0f, center.z);
+                foundEntrance = true;
+            }
+
+            foreach (var cell in cells)
+            {
+                var x = placement.AnchorX + cell.x;
+                var z = placement.AnchorZ + cell.y;
+                for (var direction = 0; direction < 4; direction++)
+                {
+                    if (!ShouldSpawnWall(placement, cell, x, z, direction, occupied))
+                        continue;
+                    SpawnWall(x, z, direction);
+                }
+            }
+        }
+
+        private static bool ShouldSpawnWall(ModulePlacement placement, Unity.Mathematics.int2 cell, int x, int z, int direction, HashSet<int> occupied)
+        {
+            var socket = WfcLayout.SocketAt(placement.Kind, placement.Rotation, cell.x, cell.y, direction);
+            if (socket != Socket.Wall)
+                return false;
+
+            var neighborX = x + (direction == 0 ? 1 : direction == 2 ? -1 : 0);
+            var neighborZ = z + (direction == 1 ? 1 : direction == 3 ? -1 : 0);
+            var inside = neighborX >= 0 && neighborZ >= 0 && neighborX < WfcLayout.Width && neighborZ < WfcLayout.Height;
+            if (!inside || !occupied.Contains(neighborZ * WfcLayout.Width + neighborX))
+                return true;
+            return direction == 0 || direction == 1;
+        }
+
+        private void SpawnWall(int x, int z, int direction)
+        {
+            var alongX = direction == 1 || direction == 3;
+            var edgeX = direction == 0 ? (x + 1) * WfcLayout.CellSize : direction == 2 ? x * WfcLayout.CellSize : (x + 0.5f) * WfcLayout.CellSize;
+            var edgeZ = direction == 1 ? (z + 1) * WfcLayout.CellSize : direction == 3 ? z * WfcLayout.CellSize : (z + 0.5f) * WfcLayout.CellSize;
+            var scale = alongX
+                ? new Vector3(WfcLayout.CellSize, 3f, 0.3f)
+                : new Vector3(0.3f, 3f, WfcLayout.CellSize);
+            Box("Wall", new Vector3(edgeX, 1.5f, edgeZ), scale, wallMaterial, false);
+        }
+
+        private Material FloorMaterial(ModuleKind kind)
+        {
+            if (kind == ModuleKind.Hall)
+                return hallFloor;
+            if (kind == ModuleKind.Passage)
+                return passageFloor;
+            return smallFloor;
+        }
+
+        private GameObject Box(string objectName, Vector3 position, Vector3 scale, Material material, bool walkable)
+        {
+            var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            box.name = objectName;
+            box.transform.SetParent(surface.transform, false);
+            box.transform.localPosition = position;
+            box.transform.localScale = scale;
+            box.GetComponent<Renderer>().sharedMaterial = material;
+            if (walkable)
+                box.AddComponent<WalkSurface>();
+            return box;
+        }
+    }
+}

@@ -30,6 +30,10 @@ namespace Dungeon.Turns
             agent.radius = 0.5f;
             agent.height = 2f;
             agent.baseOffset = 1f;
+        }
+
+        private void Start()
+        {
             remaining = metersPerTurn;
             lastPosition = transform.position;
         }
