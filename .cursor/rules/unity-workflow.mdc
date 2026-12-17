@@ -15,6 +15,6 @@ Unity CLI 1.3.0. `com.unity.pipeline` 1.1.0 ya está en el proyecto. Antes de to
 - `unity plugin install` solo si el usuario lo pide. El catálogo tiene `ai` (generadores) y `assetlibrary` (Asset Store); ninguno está instalado.
 
 ```powershell
-unity status --project-path C:\git\ProyectRandomAndDungeons
-unity command console status --project-path C:\git\ProyectRandomAndDungeons
+unity status --project-path <carpeta de este repo>
+unity command console status --project-path <carpeta de este repo>
 ```
