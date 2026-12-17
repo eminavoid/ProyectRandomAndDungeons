@@ -1,6 +1,7 @@
 using Dungeon.Generation;
 using Dungeon.Run;
 using Dungeon.Turns;
+using Dungeon.View;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -137,6 +138,9 @@ namespace Dungeon.Combat
             Occupant.Bind(occupantProfile);
             Occupant.Equip(occupantWeapon, new Color(0.82f, 0.24f, 0.2f, 1f));
             occupantRoot.AddComponent<NavStep>();
+            var memory = generator.GetComponent<SightMemory>();
+            if (memory != null)
+                occupantRoot.AddComponent<SightConcealment>().Bind(memory);
         }
 
         private Transform ParentOutsideSurface(DungeonGenerator generator)

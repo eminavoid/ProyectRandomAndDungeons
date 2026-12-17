@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Dungeon.Greybox;
+using Dungeon.View;
 using Unity.AI.Navigation;
 using UnityEngine;
 using UnityEngine.AI;
@@ -17,15 +18,33 @@ namespace Dungeon.Generation
         [SerializeField] private Material hallFloor;
         [SerializeField] private Material wallMaterial;
 
+        private readonly Dictionary<Material, Material> fogMaterials = new Dictionary<Material, Material>();
         private NavMeshAgent agent;
         private Vector3 hallCenter;
+        private float hallMinX;
+        private float hallMaxX;
+        private float hallMinZ;
+        private float hallMaxZ;
         private bool hasHall;
 
         public int Seed => seed;
         public Transform Walker => walker;
         public bool HasHall => hasHall;
         public Vector3 HallCenter => hallCenter;
+        public Vector3 HallPost => hallCenter;
         public NavMeshSurface Surface => surface;
+
+        public Vector3 ClampToHall(Vector3 world)
+        {
+            if (!hasHall)
+                return world;
+
+            const float inset = 0.8f;
+            return new Vector3(
+                Mathf.Clamp(world.x, hallMinX + inset, hallMaxX - inset),
+                world.y,
+                Mathf.Clamp(world.z, hallMinZ + inset, hallMaxZ - inset));
+        }
 
         private void Awake()
         {
@@ -60,6 +79,11 @@ namespace Dungeon.Generation
 
             if (foundEntrance)
                 walker.position = entrance;
+
+            var memory = GetComponent<SightMemory>();
+            if (memory == null)
+                memory = gameObject.AddComponent<SightMemory>();
+            memory.Bind(walker);
         }
 
         private void Start()
@@ -135,6 +159,10 @@ namespace Dungeon.Generation
             if (placement.Kind == ModuleKind.Hall)
             {
                 hallCenter = new Vector3(center.x, 0f, center.z);
+                hallMinX = minX * WfcLayout.CellSize;
+                hallMaxX = (maxX + 1) * WfcLayout.CellSize;
+                hallMinZ = minZ * WfcLayout.CellSize;
+                hallMaxZ = (maxZ + 1) * WfcLayout.CellSize;
                 hasHall = true;
             }
 
@@ -173,7 +201,8 @@ namespace Dungeon.Generation
             var scale = alongX
                 ? new Vector3(WfcLayout.CellSize, 3f, 0.3f)
                 : new Vector3(0.3f, 3f, WfcLayout.CellSize);
-            Box("Wall", new Vector3(edgeX, 1.5f, edgeZ), scale, wallMaterial, false);
+            var wall = Box("Wall", new Vector3(edgeX, 1.5f, edgeZ), scale, wallMaterial, false);
+            wall.AddComponent<BlocksSight>();
         }
 
         private Material FloorMaterial(ModuleKind kind)
@@ -192,10 +221,44 @@ namespace Dungeon.Generation
             box.transform.SetParent(surface.transform, false);
             box.transform.localPosition = position;
             box.transform.localScale = scale;
-            box.GetComponent<Renderer>().sharedMaterial = material;
+            box.GetComponent<Renderer>().sharedMaterial = FogMaterial(material);
             if (walkable)
                 box.AddComponent<WalkSurface>();
             return box;
+        }
+
+        private Material FogMaterial(Material source)
+        {
+            if (source != null && fogMaterials.TryGetValue(source, out var existing) && existing != null)
+                return existing;
+
+            var shader = Shader.Find("Dungeon/BlockoutFog");
+            if (shader == null)
+            {
+                Debug.LogError("Falta el shader Dungeon/BlockoutFog.");
+                return source;
+            }
+
+            var fog = new Material(shader);
+            fog.name = (source != null ? source.name : "Blockout") + " Sight";
+            var color = Color.gray;
+            if (source != null)
+                color = source.HasProperty("_BaseColor") ? source.GetColor("_BaseColor") : source.color;
+            if (fog.HasProperty("_BaseColor"))
+                fog.SetColor("_BaseColor", color);
+            fog.color = color;
+            if (source != null)
+                fogMaterials[source] = fog;
+            return fog;
+        }
+
+        private void OnDestroy()
+        {
+            foreach (var material in fogMaterials.Values)
+            {
+                if (material != null)
+                    Destroy(material);
+            }
         }
     }
 }

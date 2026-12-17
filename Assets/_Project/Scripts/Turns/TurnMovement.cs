@@ -1,6 +1,7 @@
 using Dungeon.Combat;
 using Dungeon.Greybox;
 using Dungeon.Run;
+using Dungeon.View;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.EventSystems;
@@ -151,35 +152,55 @@ namespace Dungeon.Turns
                 return;
 
             var ray = view.ScreenPointToRay(screen);
-            if (!Physics.Raycast(ray, out var hit, 200f))
+            var hits = Physics.RaycastAll(ray, 200f);
+            if (hits.Length == 0)
                 return;
 
-            if (run != null)
+            System.Array.Sort(hits, CompareHits);
+            var sight = run != null ? run.GetComponent<SightMemory>() : null;
+            foreach (var hit in hits)
             {
-                var combatant = hit.collider.GetComponentInParent<Combatant>();
-                if (combatant != null)
-                {
-                    run.TryPlayerAttack(combatant);
+                if (sight != null && !sight.IsRevealed(hit.point))
                     return;
+
+                if (run != null)
+                {
+                    var combatant = hit.collider.GetComponentInParent<Combatant>();
+                    if (combatant != null)
+                    {
+                        if (sight == null || sight.IsVisible(combatant.transform.position))
+                        {
+                            run.TryPlayerAttack(combatant);
+                            return;
+                        }
+
+                        continue;
+                    }
                 }
+
+                if (remaining <= 0.05f)
+                    return;
+
+                if (hit.collider.GetComponentInParent<WalkSurface>() == null)
+                    return;
+
+                if (!NavMesh.SamplePosition(hit.point, out var onMesh, sampleRadius, NavMesh.AllAreas))
+                    return;
+
+                var path = new NavMeshPath();
+                if (!agent.CalculatePath(onMesh.position, path) || path.status != NavMeshPathStatus.PathComplete)
+                    return;
+
+                ShowStride(path.corners);
+                agent.isStopped = false;
+                agent.SetDestination(onMesh.position);
+                return;
             }
+        }
 
-            if (remaining <= 0.05f)
-                return;
-
-            if (hit.collider.GetComponentInParent<WalkSurface>() == null)
-                return;
-
-            if (!NavMesh.SamplePosition(hit.point, out var onMesh, sampleRadius, NavMesh.AllAreas))
-                return;
-
-            var path = new NavMeshPath();
-            if (!agent.CalculatePath(onMesh.position, path) || path.status != NavMeshPathStatus.PathComplete)
-                return;
-
-            ShowStride(path.corners);
-            agent.isStopped = false;
-            agent.SetDestination(onMesh.position);
+        private static int CompareHits(RaycastHit a, RaycastHit b)
+        {
+            return a.distance.CompareTo(b.distance);
         }
 
         private void ShowStride(Vector3[] corners)

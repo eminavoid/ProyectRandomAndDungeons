@@ -12,6 +12,7 @@ namespace Dungeon.Combat
         [SerializeField] private int damageSides = 6;
         [SerializeField] private int damageBonus;
         [SerializeField] private float radius = 0.5f;
+        [SerializeField] private float senseMeters = 9f;
 
         public string DisplayName => displayName;
         public int MaxHitPoints => maxHitPoints;
@@ -20,9 +21,10 @@ namespace Dungeon.Combat
         public int DamageSides => damageSides;
         public int DamageBonus => damageBonus;
         public float Radius => radius;
+        public float SenseMeters => senseMeters;
 
 #if UNITY_EDITOR
-        public void Configure(string creatureName, int hitPoints, int armor, int bonus, int sides, int bonusDamage, float bodyRadius)
+        public void Configure(string creatureName, int hitPoints, int armor, int bonus, int sides, int bonusDamage, float bodyRadius, float sense)
         {
             displayName = creatureName;
             maxHitPoints = hitPoints;
@@ -31,6 +33,7 @@ namespace Dungeon.Combat
             damageSides = sides;
             damageBonus = bonusDamage;
             radius = bodyRadius;
+            senseMeters = sense;
         }
 #endif
     }

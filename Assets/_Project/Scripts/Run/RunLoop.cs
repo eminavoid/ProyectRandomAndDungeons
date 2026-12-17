@@ -3,6 +3,7 @@ using System.Collections;
 using Dungeon.Combat;
 using Dungeon.Generation;
 using Dungeon.Turns;
+using Dungeon.View;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.SceneManagement;
@@ -22,6 +23,8 @@ namespace Dungeon.Run
     public sealed class RunLoop : MonoBehaviour
     {
         private HallEncounter encounter;
+        private DungeonGenerator generator;
+        private SightMemory sight;
         private TurnMovement movement;
         private RunHud hud;
         private Combatant walker;
@@ -43,7 +46,8 @@ namespace Dungeon.Run
 
         private void Awake()
         {
-            var generator = GetComponent<DungeonGenerator>();
+            generator = GetComponent<DungeonGenerator>();
+            sight = GetComponent<SightMemory>();
             encounter = GetComponent<HallEncounter>();
             if (generator == null || encounter == null || encounter.Walker == null || encounter.Occupant == null)
             {
@@ -71,6 +75,8 @@ namespace Dungeon.Run
             if (!AcceptsPlayerInput || attackSpent)
                 return false;
             if (target == null || target == walker || walker == null || walker.Defeated || target.Defeated)
+                return false;
+            if (sight != null && !sight.IsVisible(target.transform.position))
                 return false;
             if (!walker.InReachOf(target.transform))
                 return false;
@@ -123,15 +129,32 @@ namespace Dungeon.Run
             resolving = true;
             movement.SetInputLocked(true);
 
-            if (State == RunState.Running && occupant != null && !occupant.Defeated && walker != null && !walker.InReachOf(occupant.transform))
+            if (State == RunState.Running && occupant != null && !occupant.Defeated && walker != null)
             {
                 var step = occupant.GetComponent<NavStep>();
-                if (step != null)
-                    yield return StartCoroutine(step.MoveToward(walker.transform.position, movement.MetersPerTurn));
-            }
+                var sense = occupant.Profile != null ? occupant.Profile.SenseMeters : 0f;
+                if (SightQuery.Reaches(occupant.transform.position, walker.transform.position, sense))
+                {
+                    if (!occupant.InReachOf(walker.transform) && step != null)
+                    {
+                        var goal = StopAtReach(occupant.transform.position, walker.transform.position, occupant.ReachMeters);
+                        if (FlatDistance(occupant.transform.position, goal) > 0.2f)
+                            yield return StartCoroutine(step.MoveToward(goal, movement.MetersPerTurn));
+                    }
 
-            if (State == RunState.Running && occupant != null && !occupant.Defeated && walker != null && walker.InReachOf(occupant.transform))
-                Strike(occupant, walker);
+                    if (State == RunState.Running && !occupant.Defeated && !walker.Defeated
+                        && occupant.InReachOf(walker.transform)
+                        && SightQuery.Reaches(occupant.transform.position, walker.transform.position, sense))
+                        Strike(occupant, walker);
+                }
+                else if (step != null && generator != null)
+                {
+                    var post = generator.HallPost;
+                    post.y = occupant.transform.position.y;
+                    if (FlatDistance(occupant.transform.position, post) > 0.35f)
+                        yield return StartCoroutine(step.MoveToward(post, movement.MetersPerTurn));
+                }
+            }
 
             if (State == RunState.Running)
             {
@@ -141,6 +164,33 @@ namespace Dungeon.Run
             }
 
             resolving = false;
+        }
+
+        private Vector3 StopAtReach(Vector3 from, Vector3 target, float reach)
+        {
+            var flat = new Vector3(target.x - from.x, 0f, target.z - from.z);
+            var distance = flat.magnitude;
+            Vector3 goal;
+            if (distance <= reach || distance < 0.01f)
+                goal = from;
+            else
+            {
+                var direction = flat / distance;
+                var inside = Mathf.Max(0.35f, reach - 0.45f);
+                goal = new Vector3(target.x - direction.x * inside, from.y, target.z - direction.z * inside);
+            }
+
+            if (generator != null)
+                goal = generator.ClampToHall(goal);
+            goal.y = from.y;
+            return goal;
+        }
+
+        private static float FlatDistance(Vector3 from, Vector3 to)
+        {
+            var flat = from - to;
+            flat.y = 0f;
+            return flat.magnitude;
         }
 
         private void Strike(Combatant attacker, Combatant defender)
