@@ -12,6 +12,8 @@ namespace Dungeon.Combat
     {
         [SerializeField] private CreatureProfile walkerProfile;
         [SerializeField] private CreatureProfile occupantProfile;
+        [SerializeField] private Weapon walkerWeapon;
+        [SerializeField] private Weapon occupantWeapon;
 
         private Material accent;
         private GameObject occupantRoot;
@@ -34,11 +36,18 @@ namespace Dungeon.Combat
                 return;
             }
 
+            if (walkerWeapon == null || occupantWeapon == null)
+            {
+                Debug.LogError("Faltan las armas del caminante o del ocupante.");
+                return;
+            }
+
             var walkerObject = generator.Walker.gameObject;
             Walker = walkerObject.GetComponent<Combatant>();
             if (Walker == null)
                 Walker = walkerObject.AddComponent<Combatant>();
             Walker.Bind(walkerProfile);
+            Walker.Equip(walkerWeapon, new Color(0.92f, 0.62f, 0.32f, 1f));
 
             if (!generator.HasHall)
             {
@@ -126,6 +135,7 @@ namespace Dungeon.Combat
 
             Occupant = occupantRoot.AddComponent<Combatant>();
             Occupant.Bind(occupantProfile);
+            Occupant.Equip(occupantWeapon, new Color(0.82f, 0.24f, 0.2f, 1f));
             occupantRoot.AddComponent<NavStep>();
         }
 

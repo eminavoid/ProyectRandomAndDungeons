@@ -34,7 +34,7 @@ namespace Dungeon.Turns
             body.autoBraking = true;
             body.radius = 0.5f;
             body.height = 2f;
-            body.baseOffset = 1f;
+            body.baseOffset = 0f;
         }
 
         private void Awake()

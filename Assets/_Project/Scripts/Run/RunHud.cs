@@ -1,4 +1,5 @@
 using System;
+using Dungeon.Combat;
 using UnityEngine;
 
 namespace Dungeon.Run
@@ -55,16 +56,16 @@ namespace Dungeon.Run
             scaler.matchWidthOrHeight = 0.5f;
 
             var board = CreateImage("Board", canvasObject.transform, Panel);
-            AnchorTopLeft(board.rectTransform, new Vector2(32f, -32f), new Vector2(480f, 228f));
+            AnchorTopLeft(board.rectTransform, new Vector2(32f, -32f), new Vector2(560f, 228f));
 
             goalLabel = CreateText("Goal", board.transform, Goal, 28, Ink, TextAnchor.MiddleLeft);
-            AnchorTopLeft(goalLabel.rectTransform, new Vector2(16f, -16f), new Vector2(448f, 40f));
+            AnchorTopLeft(goalLabel.rectTransform, new Vector2(16f, -16f), new Vector2(528f, 40f));
 
             walkerLabel = CreateText("WalkerHitPoints", board.transform, "", 24, Ink, TextAnchor.MiddleLeft);
-            AnchorTopLeft(walkerLabel.rectTransform, new Vector2(16f, -64f), new Vector2(448f, 36f));
+            AnchorTopLeft(walkerLabel.rectTransform, new Vector2(16f, -64f), new Vector2(528f, 36f));
 
             occupantLabel = CreateText("OccupantHitPoints", board.transform, "", 24, Muted, TextAnchor.MiddleLeft);
-            AnchorTopLeft(occupantLabel.rectTransform, new Vector2(16f, -108f), new Vector2(448f, 36f));
+            AnchorTopLeft(occupantLabel.rectTransform, new Vector2(16f, -108f), new Vector2(528f, 36f));
 
             attackButton = CreateButton("AttackButton", board.transform, "Atacar", AttackOccupant);
             AnchorTopLeft(attackButton.GetComponent<RectTransform>(), new Vector2(16f, -160f), new Vector2(200f, 48f));
@@ -127,8 +128,16 @@ namespace Dungeon.Run
         {
             var walker = loop.Walker;
             var occupant = loop.Occupant;
-            walkerLabel.text = walker.DisplayName + "  " + walker.HitPoints + "/" + walker.MaxHitPoints;
-            occupantLabel.text = occupant.DisplayName + "  " + occupant.HitPoints + "/" + occupant.MaxHitPoints;
+            walkerLabel.text = StatusLine(walker);
+            occupantLabel.text = StatusLine(occupant);
+        }
+
+        private static string StatusLine(Combatant combatant)
+        {
+            var line = combatant.DisplayName + "  " + combatant.HitPoints + "/" + combatant.MaxHitPoints;
+            if (combatant.WeaponName.Length > 0)
+                line += "   " + combatant.WeaponName + "  " + combatant.ReachMeters.ToString("0.0") + " m";
+            return line;
         }
 
         private UnityEngine.UI.Image CreateImage(string objectName, Transform parent, Color color)
