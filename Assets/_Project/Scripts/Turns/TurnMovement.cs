@@ -1,4 +1,6 @@
+using Dungeon.Combat;
 using Dungeon.Greybox;
+using Dungeon.Run;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.EventSystems;
@@ -14,22 +16,31 @@ namespace Dungeon.Turns
         [SerializeField] private float sampleRadius = 1.5f;
 
         private NavMeshAgent agent;
+        private RunLoop run;
         private float remaining;
         private Vector3 lastPosition;
+        private bool inputLocked;
 
         public float RemainingMeters => remaining;
+        public float MetersPerTurn => metersPerTurn;
+        public float MoveSpeed => moveSpeed;
+
+        public static void ApplyAgent(NavMeshAgent body, float speed)
+        {
+            body.speed = speed;
+            body.angularSpeed = 720f;
+            body.acceleration = 24f;
+            body.stoppingDistance = 0.15f;
+            body.autoBraking = true;
+            body.radius = 0.5f;
+            body.height = 2f;
+            body.baseOffset = 1f;
+        }
 
         private void Awake()
         {
             agent = GetComponent<NavMeshAgent>();
-            agent.speed = moveSpeed;
-            agent.angularSpeed = 720f;
-            agent.acceleration = 24f;
-            agent.stoppingDistance = 0.15f;
-            agent.autoBraking = true;
-            agent.radius = 0.5f;
-            agent.height = 2f;
-            agent.baseOffset = 1f;
+            ApplyAgent(agent, moveSpeed);
         }
 
         private void Start()
@@ -40,8 +51,14 @@ namespace Dungeon.Turns
 
         private void Update()
         {
+            if (Blocked)
+                return;
+
             if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
                 EndTurn();
+
+            if (Blocked)
+                return;
 
             SpendMovement();
 
@@ -51,16 +68,52 @@ namespace Dungeon.Turns
             if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
                 return;
 
-            TryMoveTo(Mouse.current.position.ReadValue());
+            TryPointer(Mouse.current.position.ReadValue());
+        }
+
+        public void Bind(RunLoop loop)
+        {
+            run = loop;
+        }
+
+        public void SetInputLocked(bool locked)
+        {
+            inputLocked = locked;
+            if (locked)
+                StopMovement();
+        }
+
+        public void StopMovement()
+        {
+            if (agent == null || !agent.enabled)
+                return;
+
+            agent.ResetPath();
+            agent.velocity = Vector3.zero;
+            agent.isStopped = true;
+        }
+
+        public void Refill()
+        {
+            if (agent != null && agent.enabled)
+                agent.isStopped = false;
+            remaining = metersPerTurn;
+            lastPosition = transform.position;
         }
 
         public void EndTurn()
         {
-            agent.ResetPath();
-            agent.velocity = Vector3.zero;
-            remaining = metersPerTurn;
-            lastPosition = transform.position;
+            if (Blocked)
+                return;
+
+            StopMovement();
+            if (run != null)
+                run.OnPlayerEndedTurn();
+            else
+                Refill();
         }
+
+        private bool Blocked => inputLocked || (run != null && !run.AcceptsPlayerInput);
 
         private void SpendMovement()
         {
@@ -82,13 +135,26 @@ namespace Dungeon.Turns
             lastPosition = current;
         }
 
-        private void TryMoveTo(Vector2 screen)
+        private void TryPointer(Vector2 screen)
         {
-            if (remaining <= 0.05f || view == null)
+            if (view == null)
                 return;
 
             var ray = view.ScreenPointToRay(screen);
             if (!Physics.Raycast(ray, out var hit, 200f))
+                return;
+
+            if (run != null)
+            {
+                var combatant = hit.collider.GetComponentInParent<Combatant>();
+                if (combatant != null)
+                {
+                    run.TryPlayerAttack(combatant);
+                    return;
+                }
+            }
+
+            if (remaining <= 0.05f)
                 return;
 
             if (hit.collider.GetComponentInParent<WalkSurface>() == null)
@@ -101,6 +167,7 @@ namespace Dungeon.Turns
             if (!agent.CalculatePath(onMesh.position, path) || path.status != NavMeshPathStatus.PathComplete)
                 return;
 
+            agent.isStopped = false;
             agent.SetDestination(onMesh.position);
         }
     }

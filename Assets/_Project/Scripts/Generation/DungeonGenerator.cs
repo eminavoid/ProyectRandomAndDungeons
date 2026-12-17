@@ -18,6 +18,14 @@ namespace Dungeon.Generation
         [SerializeField] private Material wallMaterial;
 
         private NavMeshAgent agent;
+        private Vector3 hallCenter;
+        private bool hasHall;
+
+        public int Seed => seed;
+        public Transform Walker => walker;
+        public bool HasHall => hasHall;
+        public Vector3 HallCenter => hallCenter;
+        public NavMeshSurface Surface => surface;
 
         private void Awake()
         {
@@ -30,6 +38,7 @@ namespace Dungeon.Generation
 
         public void Rebuild()
         {
+            hasHall = false;
             var placements = new List<ModulePlacement>();
             if (!WfcLayout.TryGenerate(seed, placements))
             {
@@ -121,6 +130,12 @@ namespace Dungeon.Generation
             {
                 entrance = new Vector3(center.x, 0f, center.z);
                 foundEntrance = true;
+            }
+
+            if (placement.Kind == ModuleKind.Hall)
+            {
+                hallCenter = new Vector3(center.x, 0f, center.z);
+                hasHall = true;
             }
 
             foreach (var cell in cells)
