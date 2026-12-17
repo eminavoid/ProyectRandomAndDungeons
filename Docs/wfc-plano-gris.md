@@ -2,7 +2,7 @@
 
 Reemplazar el bloqueo armado a mano por un WFC de módulos que, con una semilla, siga produciendo una sala chica y un espacio abierto, y deje intactos el turno de 9 m y la cámara.
 
-Este corte ya está en `develop`. La escena `Assets/_Project/Scenes/Greybox.unity` guarda el plano de la semilla 12345. Al entrar en Play, `DungeonGenerator` vuelve a generarlo.
+Este corte ya está en `develop`. La escena `Assets/_Project/Scenes/Greybox.unity` guarda el plano de la semilla 12345. Al entrar en Play, `DungeonGenerator` vuelve a generarlo. La pelea del salón se sumó después: el estado actual está en `Docs/design.md`, sección «Qué ya corre».
 
 ## Qué se construye
 
