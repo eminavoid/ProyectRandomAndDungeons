@@ -17,9 +17,13 @@ namespace Dungeon.Turns
 
         private NavMeshAgent agent;
         private RunLoop run;
+        private StrideLine stride;
         private float remaining;
         private Vector3 lastPosition;
         private bool inputLocked;
+        private bool strideShown;
+        private bool strideLatched;
+        private int strideFrame = -1;
 
         public float RemainingMeters => remaining;
         public float MetersPerTurn => metersPerTurn;
@@ -41,6 +45,9 @@ namespace Dungeon.Turns
         {
             agent = GetComponent<NavMeshAgent>();
             ApplyAgent(agent, moveSpeed);
+            stride = GetComponent<StrideLine>();
+            if (stride == null)
+                stride = gameObject.AddComponent<StrideLine>();
         }
 
         private void Start()
@@ -61,6 +68,7 @@ namespace Dungeon.Turns
                 return;
 
             SpendMovement();
+            SettleStride();
 
             if (Mouse.current == null || !Mouse.current.leftButton.wasPressedThisFrame)
                 return;
@@ -91,6 +99,7 @@ namespace Dungeon.Turns
             agent.ResetPath();
             agent.velocity = Vector3.zero;
             agent.isStopped = true;
+            HideStride();
         }
 
         public void Refill()
@@ -129,6 +138,7 @@ namespace Dungeon.Turns
                     remaining = 0f;
                     agent.ResetPath();
                     agent.velocity = Vector3.zero;
+                    HideStride();
                 }
             }
 
@@ -167,8 +177,41 @@ namespace Dungeon.Turns
             if (!agent.CalculatePath(onMesh.position, path) || path.status != NavMeshPathStatus.PathComplete)
                 return;
 
+            ShowStride(path.corners);
             agent.isStopped = false;
             agent.SetDestination(onMesh.position);
+        }
+
+        private void ShowStride(Vector3[] corners)
+        {
+            var clipped = PathSpan.Clip(corners, remaining);
+            stride.Show(clipped);
+            strideShown = stride.Visible;
+            strideLatched = false;
+            strideFrame = Time.frameCount;
+        }
+
+        private void SettleStride()
+        {
+            if (!strideShown || Time.frameCount <= strideFrame || agent.pathPending)
+                return;
+
+            var enRoute = agent.hasPath && !agent.isStopped && agent.remainingDistance > agent.stoppingDistance;
+            if (enRoute)
+            {
+                strideLatched = true;
+                return;
+            }
+
+            if (strideLatched || Time.frameCount > strideFrame + 3)
+                HideStride();
+        }
+
+        private void HideStride()
+        {
+            strideShown = false;
+            if (stride != null)
+                stride.Hide();
         }
     }
 }

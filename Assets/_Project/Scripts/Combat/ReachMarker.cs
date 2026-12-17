@@ -59,6 +59,7 @@ namespace Dungeon.Combat
             line.receiveShadows = false;
             line.alignment = LineAlignment.View;
             line.textureMode = LineTextureMode.Stretch;
+            line.sortingOrder = 2;
 
             var shader = Shader.Find("Universal Render Pipeline/Unlit");
             if (shader == null)

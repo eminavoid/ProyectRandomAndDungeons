@@ -1,6 +1,6 @@
 # Diseño de la mazmorra
 
-Contrato del juego para ProyectRandomAndDungeons. Unity `6000.7.0f1`, pipeline URP. Este documento no implementa el generador.
+Contrato del juego para ProyectRandomAndDungeons. Unity `6000.7.0f1`, pipeline URP. Lo que el juego debe ser está en las secciones de arriba. Lo que el greybox ya hace está en «Qué ya corre».
 
 ## Pilares
 
@@ -69,14 +69,21 @@ La semilla alimenta un `Unity.Mathematics.Random` creado para esa generación. N
 
 El orden del consumo es fijo: plano, reintentos, y después las salas en orden estable. Un reintento no rebobina a la misma secuencia. Usa `semilla + n`, con `n` igual al número de intento y un tope de intentos. La misma semilla recorre los mismos intentos y, si alguno conecta, deja el mismo plano y el mismo contenido.
 
-## Primer hito jugable
+## Qué ya corre
 
-Después de este documento, el primer código es un bloqueo gris:
+Escena `Assets/_Project/Scenes/Greybox.unity`, semilla `12345`. Al entrar en Play, `DungeonGenerator` borra el bloqueo, colapsa el plano y hornea el NavMesh. Código en `Assets/_Project/Scripts`, namespace `Dungeon`.
 
-- instanciar el plano con primitivas;
-- en el mismo resultado, al menos una sala chica y un espacio abierto;
-- NavMesh en runtime con `com.unity.ai.navigation`;
-- una cápsula que camina hasta 9 m por turno;
-- un control de fin de turno.
+Plano. Grilla 9×7, celda de 8 m. Módulos: sala chica 1×1 (claro 2,5 m), pasillo 1×1, salón 3×3 (claro 8 m). La entrada queda en la celda (1, 3) y el salón en el ancla (5, 2). Enchufes de código: muro, apertura, interior. Si la entrada no llega al salón, se reintenta con `semilla + n`, tope 24. El azar del plano es un `Unity.Mathematics.Random`.
 
-Sin monstruos, sin loot y sin malla definitiva. El código va en `Assets/_Project/Scripts`, namespace `Dungeon`.
+Cámara y paso. Isométrica 3/4, órbita y zoom. El caminante gasta hasta 9 m por turno sobre el NavMesh y puede frenar en cualquier punto del camino. Espacio o el botón cierran el turno. Al hacer clic, una línea en el piso marca solo los metros que quedan de ese turno, no el camino entero. Al cerrar el turno, el ocupante marca los suyos, hasta 9 m. La línea se borra cuando el tramo termina y queda por debajo del anillo del arma. El pivote de la cápsula está en los pies (`baseOffset` 0); el mesh está un metro arriba.
+
+Pelea. Un ocupante gris en el centro del salón, si su radio cabe en el claro. Dos `ScriptableObject`:
+
+- `CreatureProfile`: nombre, PG, CA, bonificador de ataque y daño (`caras` + modificador). Caminante 11 PG, CA 14, ataque +5, 1d8+3. Ocupante 13 PG, CA 12, ataque +4, 1d6+2.
+- `Weapon`: nombre y alcance en metros. La Hoja del caminante llega a 1,5 m. El Asta del ocupante llega a 3 m. Un anillo en el piso marca ese radio. El clic y el botón Atacar usan el alcance del arma de quien pega.
+
+El ataque es `d20 + bonificador` contra la CA. Un 1 falla. Un 20 pega y tira el dado de daño dos veces; el modificador no se duplica. Los dados salen de otro `Unity.Mathematics.Random` armado con la semilla y el índice de tirada. El jugador actúa primero, camina y ataca una vez por turno, en cualquier orden. Al cerrar el turno el ocupante camina hasta 9 m y, si queda dentro de su arma, ataca una vez. PG del ocupante a 0: victoria. PG del caminante a 0: derrota. Reintentar recarga la escena.
+
+## Qué no está
+
+No hay clases, inventario, habilidades ni forma de swing. El arma no describe el arco ni la estocada: eso queda para la habilidad que la use. No hay puertas (el enchufe «puerta» del contrato no está en el código), ni etiquetas de sala, ni presupuesto de encuentro o de tesoro, ni loot, ni más de un ocupante. No hay ataques de oportunidad, dash, salto ni terreno difícil. El arte sigue siendo bloqueo gris.
