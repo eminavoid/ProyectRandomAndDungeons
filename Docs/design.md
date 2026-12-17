@@ -4,7 +4,7 @@ Contrato del juego para ProyectRandomAndDungeons. Unity `6000.7.0f1`, pipeline U
 
 ## Pilares
 
-- Dungeon crawler 3D por turnos, con mecánicas de D&D 5.5 tomadas del SRD 5.2 (CC-BY-4.0). No se copia texto del Player's Handbook, del Monster Manual ni de aventuras.
+- Dungeon crawler 3D por turnos, con mecánicas de D&D 5.5 tomadas del SRD 5.2.1 (CC-BY-4.0). La consulta está en `Docs/srd/`. No se copia texto del Player's Handbook, del Monster Manual ni de aventuras.
 - La mazmorra sale de una semilla. La misma semilla produce el mismo plano y el mismo contenido.
 - La cámara es isométrica 3/4, con rotación y zoom al estilo Baldur's Gate 3.
 - El espacio de juego es continuo. No hay grilla de movimiento. La grilla existe solo dentro del generador.

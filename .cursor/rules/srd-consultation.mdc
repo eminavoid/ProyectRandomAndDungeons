@@ -1,0 +1,12 @@
+---
+description: Dónde consultar el SRD 5.2.1 antes de implementar una mecánica
+alwaysApply: true
+---
+
+# SRD
+
+Antes de escribir una mecánica, ficha, conjuro, objeto o criatura, busca el término en `Docs/srd/index.jsonl` y abre ese archivo. La guía de uso está en `Docs/srd/README.md`.
+
+- La regla vigente es ese archivo (SRD 5.2.1, CC-BY-4.0). No la completes con el Player's Handbook, el Monster Manual ni aventuras.
+- Los pies del SRD se quedan en pies. La conversión del proyecto, 5 pies = 1,5 m, está en `Docs/design.md`.
+- `Docs/srd/converting-5.2.1.md` solo dice qué cambió respecto del 5.1. No reconstruyas la regla desde ese índice.
