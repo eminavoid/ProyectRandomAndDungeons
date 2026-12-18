@@ -49,6 +49,10 @@ namespace Dungeon.Combat
                 Walker = walkerObject.AddComponent<Combatant>();
             Walker.Bind(walkerProfile);
             Walker.Equip(walkerWeapon, new Color(0.92f, 0.62f, 0.32f, 1f));
+            var torch = walkerObject.GetComponent<LightSource>();
+            if (torch == null)
+                torch = walkerObject.AddComponent<LightSource>();
+            torch.SetRadii(6f, 12f);
 
             if (!generator.HasHall)
             {
@@ -62,6 +66,7 @@ namespace Dungeon.Combat
                 return;
             }
 
+            SpawnLantern(generator);
             SpawnOccupant(generator);
             if (GetComponent<RunLoop>() == null)
                 gameObject.AddComponent<RunLoop>();
@@ -88,6 +93,15 @@ namespace Dungeon.Combat
         {
             if (accent != null)
                 Destroy(accent);
+        }
+
+        private void SpawnLantern(DungeonGenerator generator)
+        {
+            var lantern = new GameObject("Lantern");
+            lantern.transform.SetParent(ParentOutsideSurface(generator), false);
+            lantern.transform.position = generator.HallCenter;
+            var light = lantern.AddComponent<LightSource>();
+            light.SetRadii(6f, 12f);
         }
 
         private void SpawnOccupant(DungeonGenerator generator)

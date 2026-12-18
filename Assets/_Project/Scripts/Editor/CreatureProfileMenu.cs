@@ -13,7 +13,7 @@ namespace Dungeon.Combat.Editor
             if (!AssetDatabase.IsValidFolder(Folder))
                 AssetDatabase.CreateFolder("Assets/_Project", "Combat");
 
-            Write(Folder + "/Walker.asset", "Caminante", 11, 14, 5, 8, 3, 0.5f, 12f);
+            Write(Folder + "/Walker.asset", "Caminante", 11, 14, 5, 8, 3, 0.5f, 18f);
             Write(Folder + "/Occupant.asset", "Ocupante", 13, 12, 4, 6, 2, 0.5f, 9f);
             WriteWeapon(Folder + "/Hoja.asset", "Hoja", 1.5f);
             WriteWeapon(Folder + "/Asta.asset", "Asta", 3f);

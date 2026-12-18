@@ -10,16 +10,19 @@ namespace Dungeon.View
     {
         const int RayCount = 144;
         const float MemoryCell = 0.25f;
-        const float FallbackRadius = 12f;
 
         private Transform eyes;
         private float[] rayDistances = System.Array.Empty<float>();
-        private byte[] rayBytes = System.Array.Empty<byte>();
+        private ushort[] rayWords = System.Array.Empty<ushort>();
+        private byte[] lightBytes = System.Array.Empty<byte>();
         private byte[] memory = System.Array.Empty<byte>();
+        private readonly Vector4[] lightData = new Vector4[4];
         private Texture2D rayTexture;
+        private Texture2D lightTexture;
         private Texture2D memoryTexture;
         private Vector3 origin;
-        private float radius = FallbackRadius;
+        private float radius = Vision.Horizon;
+        private float darkvision;
         private int columns;
         private int rows;
 
@@ -31,7 +34,13 @@ namespace Dungeon.View
 
         public bool IsVisible(Vector3 world)
         {
-            return rayDistances.Length == RayCount && Inside(world, 0f);
+            return GlanceAt(world).Visible;
+        }
+
+        public Glance GlanceAt(Vector3 world)
+        {
+            var from = eyes != null ? eyes.position : origin;
+            return Vision.GlanceAt(from, world, Darkvision());
         }
 
         public bool IsRevealed(Vector3 world)
@@ -51,6 +60,8 @@ namespace Dungeon.View
         {
             if (rayTexture != null)
                 Destroy(rayTexture);
+            if (lightTexture != null)
+                Destroy(lightTexture);
             if (memoryTexture != null)
                 Destroy(memoryTexture);
         }
@@ -62,7 +73,9 @@ namespace Dungeon.View
 
             EnsureMap();
             origin = eyes.position;
-            radius = Radius();
+            darkvision = Darkvision();
+            radius = Vision.Horizon;
+            Vision.Refresh();
             Cast();
             Stamp();
             Publish();
@@ -82,16 +95,31 @@ namespace Dungeon.View
 
         private void Stamp()
         {
-            var minX = Mathf.Max(0, Mathf.FloorToInt((origin.x - radius) / MemoryCell));
-            var maxX = Mathf.Min(columns - 1, Mathf.FloorToInt((origin.x + radius) / MemoryCell));
-            var minZ = Mathf.Max(0, Mathf.FloorToInt((origin.z - radius) / MemoryCell));
-            var maxZ = Mathf.Min(rows - 1, Mathf.FloorToInt((origin.z + radius) / MemoryCell));
+            StampReach(origin, darkvision);
+            foreach (var source in LightSource.All)
+                StampReach(source.transform.position, source.DimMeters);
+        }
+
+        private void StampReach(Vector3 center, float reach)
+        {
+            if (reach <= 0f)
+                return;
+
+            var minX = Mathf.Max(0, Mathf.FloorToInt((center.x - reach) / MemoryCell));
+            var maxX = Mathf.Min(columns - 1, Mathf.FloorToInt((center.x + reach) / MemoryCell));
+            var minZ = Mathf.Max(0, Mathf.FloorToInt((center.z - reach) / MemoryCell));
+            var maxZ = Mathf.Min(rows - 1, Mathf.FloorToInt((center.z + reach) / MemoryCell));
+            var slop = MemoryCell * 0.5f;
             for (var iz = minZ; iz <= maxZ; iz++)
             {
                 for (var ix = minX; ix <= maxX; ix++)
                 {
-                    var center = new Vector3((ix + 0.5f) * MemoryCell, origin.y, (iz + 0.5f) * MemoryCell);
-                    if (!Inside(center, MemoryCell * 0.5f))
+                    var cell = new Vector3((ix + 0.5f) * MemoryCell, origin.y, (iz + 0.5f) * MemoryCell);
+                    if (!Inside(cell, slop))
+                        continue;
+
+                    var fromViewer = new Vector2(cell.x - origin.x, cell.z - origin.z).magnitude;
+                    if (Vision.Illumination(cell) == LightBand.Dark && fromViewer > darkvision)
                         continue;
 
                     memory[iz * columns + ix] = 255;
@@ -127,13 +155,13 @@ namespace Dungeon.View
             return wrapped < 0 ? wrapped + RayCount : wrapped;
         }
 
-        private float Radius()
+        private float Darkvision()
         {
-            var combatant = eyes.GetComponent<Combatant>();
-            if (combatant != null && combatant.Profile != null && combatant.Profile.SenseMeters > 0f)
-                return combatant.Profile.SenseMeters;
+            var combatant = eyes != null ? eyes.GetComponent<Combatant>() : null;
+            if (combatant != null && combatant.Profile != null)
+                return combatant.Profile.DarkvisionMeters;
 
-            return FallbackRadius;
+            return 0f;
         }
 
         private bool TryCell(Vector3 world, out int ix, out int iz)
@@ -149,26 +177,36 @@ namespace Dungeon.View
             var depth = WfcLayout.Height * WfcLayout.CellSize;
             var nextColumns = Mathf.CeilToInt(width / MemoryCell);
             var nextRows = Mathf.CeilToInt(depth / MemoryCell);
-            if (memoryTexture != null && rayTexture != null
+            if (memoryTexture != null && rayTexture != null && lightTexture != null
                 && nextColumns == columns && nextRows == rows
-                && rayDistances.Length == RayCount && rayBytes.Length == RayCount
+                && rayDistances.Length == RayCount && rayWords.Length == RayCount
+                && lightBytes.Length == RayCount * 4
                 && memory.Length == columns * rows)
                 return;
 
             columns = nextColumns;
             rows = nextRows;
             rayDistances = new float[RayCount];
-            rayBytes = new byte[RayCount];
+            rayWords = new ushort[RayCount];
+            lightBytes = new byte[RayCount * 4];
             memory = new byte[columns * rows];
             if (rayTexture != null)
                 Destroy(rayTexture);
+            if (lightTexture != null)
+                Destroy(lightTexture);
             if (memoryTexture != null)
                 Destroy(memoryTexture);
 
-            rayTexture = new Texture2D(RayCount, 1, GraphicsFormat.R8_UNorm, TextureCreationFlags.None)
+            rayTexture = new Texture2D(RayCount, 1, GraphicsFormat.R16_UNorm, TextureCreationFlags.None)
             {
                 name = "SightRays",
                 filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Repeat
+            };
+            lightTexture = new Texture2D(RayCount, 4, GraphicsFormat.R8_UNorm, TextureCreationFlags.None)
+            {
+                name = "LightRays",
+                filterMode = FilterMode.Point,
                 wrapMode = TextureWrapMode.Repeat
             };
             memoryTexture = new Texture2D(columns, rows, GraphicsFormat.R8_UNorm, TextureCreationFlags.None)
@@ -185,15 +223,43 @@ namespace Dungeon.View
             var depth = WfcLayout.Height * WfcLayout.CellSize;
             var span = radius > 0.01f ? radius : 1f;
             for (var i = 0; i < RayCount; i++)
-                rayBytes[i] = (byte)Mathf.Clamp(Mathf.RoundToInt(rayDistances[i] / span * 255f), 0, 255);
+                rayWords[i] = (ushort)Mathf.Clamp(Mathf.RoundToInt(rayDistances[i] / span * 65535f), 0, 65535);
 
-            rayTexture.SetPixelData(rayBytes, 0);
+            var count = 0;
+            foreach (var source in LightSource.All)
+            {
+                if (count >= 4)
+                    break;
+
+                var position = source.transform.position;
+                lightData[count] = new Vector4(position.x, position.z, source.BrightMeters, source.DimMeters);
+                source.WriteRays(lightBytes, count);
+                count++;
+            }
+
+            for (var i = count; i < 4; i++)
+            {
+                lightData[i] = Vector4.zero;
+                var offset = i * RayCount;
+                for (var ray = 0; ray < RayCount; ray++)
+                    lightBytes[offset + ray] = 0;
+            }
+
+            rayTexture.SetPixelData(rayWords, 0);
             rayTexture.Apply(false, false);
+            lightTexture.SetPixelData(lightBytes, 0);
+            lightTexture.Apply(false, false);
             memoryTexture.SetPixelData(memory, 0);
             memoryTexture.Apply(false, false);
             Shader.SetGlobalTexture("_SightRays", rayTexture);
+            Shader.SetGlobalTexture("_LightRays", lightTexture);
             Shader.SetGlobalTexture("_SightMemTex", memoryTexture);
-            Shader.SetGlobalVector("_SightOrigin", new Vector4(origin.x, origin.z, radius, 0f));
+            Shader.SetGlobalFloat("_LightCount", count);
+            Shader.SetGlobalVector("_Light0", lightData[0]);
+            Shader.SetGlobalVector("_Light1", lightData[1]);
+            Shader.SetGlobalVector("_Light2", lightData[2]);
+            Shader.SetGlobalVector("_Light3", lightData[3]);
+            Shader.SetGlobalVector("_SightOrigin", new Vector4(origin.x, origin.z, radius, darkvision));
             Shader.SetGlobalVector("_SightMemRect", new Vector4(0f, 0f, width, depth));
         }
     }

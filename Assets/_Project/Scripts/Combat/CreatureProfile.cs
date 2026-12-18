@@ -22,6 +22,7 @@ namespace Dungeon.Combat
         public int DamageBonus => damageBonus;
         public float Radius => radius;
         public float SenseMeters => senseMeters;
+        public float DarkvisionMeters => senseMeters;
 
 #if UNITY_EDITOR
         public void Configure(string creatureName, int hitPoints, int armor, int bonus, int sides, int bonusDamage, float bodyRadius, float sense)

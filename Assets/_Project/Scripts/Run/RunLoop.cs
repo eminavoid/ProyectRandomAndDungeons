@@ -132,19 +132,19 @@ namespace Dungeon.Run
             if (State == RunState.Running && occupant != null && !occupant.Defeated && walker != null)
             {
                 var step = occupant.GetComponent<NavStep>();
-                var sense = occupant.Profile != null ? occupant.Profile.SenseMeters : 0f;
-                if (SightQuery.Reaches(occupant.transform.position, walker.transform.position, sense))
+                var darkvision = occupant.Profile != null ? occupant.Profile.DarkvisionMeters : 0f;
+                if (Vision.Sees(occupant.transform.position, walker.transform.position, darkvision))
                 {
                     if (!occupant.InReachOf(walker.transform) && step != null)
                     {
                         var goal = StopAtReach(occupant.transform.position, walker.transform.position, occupant.ReachMeters);
                         if (FlatDistance(occupant.transform.position, goal) > 0.2f)
-                            yield return StartCoroutine(step.MoveToward(goal, movement.MetersPerTurn));
+                            yield return StartCoroutine(step.MoveToward(goal, 2f));
                     }
 
                     if (State == RunState.Running && !occupant.Defeated && !walker.Defeated
                         && occupant.InReachOf(walker.transform)
-                        && SightQuery.Reaches(occupant.transform.position, walker.transform.position, sense))
+                        && Vision.Sees(occupant.transform.position, walker.transform.position, darkvision))
                         Strike(occupant, walker);
                 }
                 else if (step != null && generator != null)
@@ -152,7 +152,7 @@ namespace Dungeon.Run
                     var post = generator.HallPost;
                     post.y = occupant.transform.position.y;
                     if (FlatDistance(occupant.transform.position, post) > 0.35f)
-                        yield return StartCoroutine(step.MoveToward(post, movement.MetersPerTurn));
+                        yield return StartCoroutine(step.MoveToward(post, 2f));
                 }
             }
 

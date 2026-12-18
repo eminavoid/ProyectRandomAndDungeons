@@ -19,6 +19,8 @@ namespace Dungeon.View
         private enum Veil
         {
             Present,
+            Dim,
+            Darkvision,
             Memory,
             Hidden
         }
@@ -45,8 +47,14 @@ namespace Dungeon.View
             }
 
             var next = Veil.Hidden;
-            if (memory != null && memory.IsRevealed(transform.position))
-                next = memory.IsVisible(transform.position) ? Veil.Present : Veil.Memory;
+            if (memory != null)
+            {
+                var glance = memory.GlanceAt(transform.position);
+                if (glance.Visible)
+                    next = glance.Gray ? Veil.Darkvision : glance.Band == LightBand.Dim ? Veil.Dim : Veil.Present;
+                else if (memory.IsRevealed(transform.position))
+                    next = Veil.Memory;
+            }
             if (next == veil && childCount >= 0)
                 return;
 
@@ -82,7 +90,7 @@ namespace Dungeon.View
 
         private void Apply(Veil next)
         {
-            var memoryGrey = next == Veil.Memory;
+            var tint = next == Veil.Memory || next == Veil.Darkvision || next == Veil.Dim;
             for (var i = 0; i < inks.Count; i++)
             {
                 var ink = inks[i];
@@ -90,11 +98,11 @@ namespace Dungeon.View
                     continue;
 
                 ink.Renderer.forceRenderingOff = next == Veil.Hidden;
-                if (!memoryGrey)
+                if (!tint)
                     ink.Renderer.SetPropertyBlock(null);
                 else
                 {
-                    var color = Color.Lerp(Desaturate(ink.Color), MemoryTint, 0.72f);
+                    var color = Paint(ink.Color, next);
                     var block = new MaterialPropertyBlock();
                     block.SetColor("_BaseColor", color);
                     ink.Renderer.SetPropertyBlock(block);
@@ -103,17 +111,20 @@ namespace Dungeon.View
                 if (!ink.Line || ink.Renderer is not LineRenderer line)
                     continue;
 
-                var start = memoryGrey ? Color.Lerp(Desaturate(ink.Start), MemoryTint, 0.72f) : ink.Start;
-                var end = memoryGrey ? Color.Lerp(Desaturate(ink.End), MemoryTint, 0.72f) : ink.End;
-                line.startColor = start;
-                line.endColor = end;
+                line.startColor = tint ? Paint(ink.Start, next) : ink.Start;
+                line.endColor = tint ? Paint(ink.End, next) : ink.End;
             }
         }
 
-        private static Color Desaturate(Color color)
+        private static Color Paint(Color color, Veil veil)
         {
+            if (veil == Veil.Dim)
+                return color * 0.58f;
+
             var luma = color.r * 0.3f + color.g * 0.59f + color.b * 0.11f;
-            return new Color(luma, luma, luma, color.a);
+            var grey = new Color(luma, luma, luma, color.a);
+            var mix = veil == Veil.Darkvision ? 0.45f : 0.72f;
+            return Color.Lerp(grey, MemoryTint, mix);
         }
     }
 }

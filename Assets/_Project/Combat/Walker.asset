@@ -19,4 +19,4 @@ MonoBehaviour:
   damageSides: 8
   damageBonus: 3
   radius: 0.5
-  senseMeters: 12
+  senseMeters: 18
