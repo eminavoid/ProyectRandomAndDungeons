@@ -8,7 +8,7 @@ namespace Dungeon.View
     [DefaultExecutionOrder(-10)]
     public sealed class SightMemory : MonoBehaviour
     {
-        const int RayCount = 144;
+        const int RayCount = 512;
         const float MemoryCell = 0.25f;
 
         private Transform eyes;

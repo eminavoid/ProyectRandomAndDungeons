@@ -5,7 +5,7 @@ namespace Dungeon.View
 {
     public sealed class LightSource : MonoBehaviour
     {
-        public const int RayCount = 144;
+        public const int RayCount = 512;
 
         [SerializeField] private float brightMeters = 6f;
         [SerializeField] private float dimMeters = 12f;

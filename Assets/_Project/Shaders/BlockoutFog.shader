@@ -19,7 +19,7 @@ Shader "Dungeon/BlockoutFog"
             Name "Forward"
             Tags { "LightMode" = "UniversalForward" }
 
-            Cull Back
+            Cull Off
             ZWrite On
 
             HLSLPROGRAM
@@ -80,7 +80,7 @@ Shader "Dungeon/BlockoutFog"
                 float rayU = angle * (0.5 / PI) + 0.5;
                 float rayV = ((float)index + 0.5) / 4.0;
                 float clear = SAMPLE_TEXTURE2D(_LightRays, sampler_LightRays, float2(rayU, rayV)).r * light.w;
-                if (dist > clear + 0.02)
+                if (dist > clear + 0.05)
                     return 0;
                 if (dist <= light.z)
                     return 2;
@@ -94,7 +94,10 @@ Shader "Dungeon/BlockoutFog"
                 float angle = atan2(delta.y, delta.x);
                 float rayU = angle * (0.5 / PI) + 0.5;
                 float wall = SAMPLE_TEXTURE2D(_SightRays, sampler_SightRays, float2(rayU, 0.5)).r * _SightOrigin.z;
-                float los = 1.0 - smoothstep(max(wall - 0.35, 0.0), wall + 0.02, dist);
+                float los = 1.0 - smoothstep(wall - 0.02, wall + 0.18, dist);
+                float3 normalWS = normalize(input.normalWS);
+                if (abs(normalWS.y) < 0.5 && los <= 0.001)
+                    clip(-1);
 
                 float2 worldXZ = input.positionWS.xz;
                 float band = BandOf(_Light0, 0, worldXZ);

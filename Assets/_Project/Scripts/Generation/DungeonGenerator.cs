@@ -198,11 +198,51 @@ namespace Dungeon.Generation
             var alongX = direction == 1 || direction == 3;
             var edgeX = direction == 0 ? (x + 1) * WfcLayout.CellSize : direction == 2 ? x * WfcLayout.CellSize : (x + 0.5f) * WfcLayout.CellSize;
             var edgeZ = direction == 1 ? (z + 1) * WfcLayout.CellSize : direction == 3 ? z * WfcLayout.CellSize : (z + 0.5f) * WfcLayout.CellSize;
-            var scale = alongX
+            var root = new GameObject("Wall");
+            root.transform.SetParent(surface.transform, false);
+            root.transform.localPosition = new Vector3(edgeX, 1.5f, edgeZ);
+
+            var body = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            body.name = "Body";
+            body.transform.SetParent(root.transform, false);
+            body.transform.localScale = alongX
                 ? new Vector3(WfcLayout.CellSize, 3f, 0.3f)
                 : new Vector3(0.3f, 3f, WfcLayout.CellSize);
-            var wall = Box("Wall", new Vector3(edgeX, 1.5f, edgeZ), scale, wallMaterial, false);
-            wall.AddComponent<BlocksSight>();
+            body.GetComponent<Renderer>().enabled = false;
+
+            var sight = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            sight.name = "Sight";
+            sight.transform.SetParent(root.transform, false);
+            sight.transform.localScale = alongX
+                ? new Vector3(WfcLayout.CellSize, 3f, 0.16f)
+                : new Vector3(0.16f, 3f, WfcLayout.CellSize);
+            sight.GetComponent<Renderer>().enabled = false;
+            sight.AddComponent<BlocksSight>();
+
+            var faceMaterial = FogMaterial(wallMaterial);
+            SpawnFace(root.transform, alongX, 0.15f, faceMaterial);
+            SpawnFace(root.transform, alongX, -0.15f, faceMaterial);
+        }
+
+        private static void SpawnFace(Transform root, bool alongX, float side, Material material)
+        {
+            var face = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            face.name = "Face";
+            face.transform.SetParent(root, false);
+            DestroyImmediate(face.GetComponent<Collider>());
+            face.transform.localScale = new Vector3(WfcLayout.CellSize, 3f, 1f);
+            if (alongX)
+            {
+                face.transform.localPosition = new Vector3(0f, 0f, side);
+                face.transform.localRotation = side > 0f ? Quaternion.identity : Quaternion.Euler(0f, 180f, 0f);
+            }
+            else
+            {
+                face.transform.localPosition = new Vector3(side, 0f, 0f);
+                face.transform.localRotation = Quaternion.Euler(0f, side > 0f ? 90f : -90f, 0f);
+            }
+
+            face.GetComponent<Renderer>().sharedMaterial = material;
         }
 
         private Material FloorMaterial(ModuleKind kind)
